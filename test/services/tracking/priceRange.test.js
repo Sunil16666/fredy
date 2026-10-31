@@ -37,6 +37,11 @@ const RECORDED_SEARCHES = [
     { min: 500000, max: 2000000 },
   ],
   [
+    'immobiliare',
+    'https://www.immobiliare.it/affitto-case/roma/?prezzoMinimo=500&prezzoMassimo=1000',
+    { min: 500, max: 1000 },
+  ],
+  [
     'deutscheWohnen',
     'https://www.deutsche-wohnen.com/mieten/mietangebote?rentType=miete&city=Berlin&immoType=wohnung&priceMin=500&priceMax=1000&minRooms=Beliebig&balcony=egal',
     { min: 500, max: 1000 },
