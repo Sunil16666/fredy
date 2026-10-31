@@ -37,6 +37,11 @@ const RECORDED_SEARCHES = [
     { min: 500000, max: 2000000 },
   ],
   [
+    'houseimmobiliare',
+    'https://www.houseimmobiliare.info/?s=&property-search=yes&type=affitto&price_min=300&price_max=700',
+    { min: 300, max: 700 },
+  ],
+  [
     'immobiliare',
     'https://www.immobiliare.it/affitto-case/roma/?prezzoMinimo=500&prezzoMassimo=1000',
     { min: 500, max: 1000 },
