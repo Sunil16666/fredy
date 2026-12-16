@@ -51,6 +51,7 @@ only some of them and Fredy refuses to start.
 | `FREDY_OIDC_ISSUER` | – | Issuer URL, e.g. `https://login.jellystream.net`. https (http only for localhost). |
 | `FREDY_OIDC_CLIENT_ID` | – | Client id registered at the IdP. |
 | `FREDY_OIDC_CLIENT_SECRET` | – | Plaintext client secret. |
+| `FREDY_OIDC_CLIENT_SECRET_FILE` | – | Instead of the above: a file holding the secret (trailing line break ignored), e.g. a systemd credential or podman secret. Setting both is an error. |
 | `FREDY_OIDC_REDIRECT_URI` | – | `https://<fredy-host>/api/login/oidc/callback`, exactly as registered. |
 | `FREDY_OIDC_SCOPES` | `openid profile email groups` | `openid` is always added. |
 | `FREDY_OIDC_GROUPS_CLAIM` | `groups` | Claim holding the group list. |

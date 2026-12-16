@@ -91,10 +91,12 @@ docker run -d --name "$CONTAINER" -p 9091:9091 -v "$A:/config" "$IMAGE" >/dev/nu
 wait_for https://auth.fredy.localhost:9091/.well-known/openid-configuration
 
 start_fredy() {
+  # The secret travels as a file, as a systemd credential or podman secret would hand it over.
+  printf '%s\n' "$1" >"$WORK/client-secret"
   [ -n "$FREDY_PID" ] && kill "$FREDY_PID" && wait "$FREDY_PID" 2>/dev/null || true
   (cd "$WORK/fredy" && exec env NODE_ENV=production NODE_EXTRA_CA_CERTS="$A/tls.crt" \
     FREDY_OIDC_ISSUER=https://auth.fredy.localhost:9091 FREDY_OIDC_CLIENT_ID=fredy \
-    FREDY_OIDC_CLIENT_SECRET="$1" FREDY_OIDC_REDIRECT_URI=http://localhost:9998/api/login/oidc/callback \
+    FREDY_OIDC_CLIENT_SECRET_FILE="$WORK/client-secret" FREDY_OIDC_REDIRECT_URI=http://localhost:9998/api/login/oidc/callback \
     FREDY_OIDC_ADMIN_GROUP=fredy-admins FREDY_OIDC_DISABLE_PASSWORD_LOGIN="$2" \
     node "$REPO/index.js" >>"$WORK/fredy.log" 2>&1) &
   FREDY_PID=$!
