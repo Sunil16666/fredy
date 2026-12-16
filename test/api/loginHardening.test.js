@@ -119,6 +119,24 @@ describe('login hardening', () => {
     });
   });
 
+  describe('failed login logging', () => {
+    it('never writes the submitted password to the log, and quotes the user name', async () => {
+      const logger = (await import('../../lib/services/logger.js')).default;
+      const lines = [];
+      for (const level of ['error', 'warn', 'info', 'debug']) {
+        vi.spyOn(logger, level).mockImplementation((...args) => lines.push(args.map(String).join(' ')));
+      }
+      await routes['POST /'](requestFrom('10.0.0.9', 'alice', 'correct horsE'), makeReply());
+      await routes['POST /'](requestFrom('10.0.0.9', 'ghost\nforged line', 'hunter2-secret'), makeReply());
+
+      expect(lines.join('\n')).not.toContain('correct horsE');
+      expect(lines.join('\n')).not.toContain('hunter2-secret');
+      expect(lines.some((line) => line.includes('"alice"'))).toBe(true);
+      expect(lines.some((line) => line.includes('"ghost\\nforged line"'))).toBe(true);
+      vi.restoreAllMocks();
+    });
+  });
+
   describe('user enumeration', () => {
     it('answers 401 alike for an unknown user and a wrong password', async () => {
       const unknown = makeReply();
