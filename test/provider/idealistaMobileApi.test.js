@@ -583,7 +583,7 @@ describe('the breath between requests, and the silence after a refusal', () => {
 
     // A minute into a quarter-hour silence the door is not knocked at all.
     await vi.advanceTimersByTimeAsync(60_000);
-    await expect(call(IT, PATH)).rejects.toThrow(/silent/);
+    await expect(call(IT, PATH)).rejects.toMatchObject({ message: expect.stringMatching(/silent/), throttled: true });
     expect(knocks).toHaveLength(1);
   });
 
