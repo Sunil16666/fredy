@@ -15,12 +15,24 @@ sign-in behave exactly as upstream.
   state, the `iss` response parameter (RFC 9207, when the IdP sends it), the ID token's signature,
   issuer, audience, expiry and nonce, and that userinfo belongs to the same `sub`.
 - The client authenticates at the token endpoint with `client_secret_basic`.
-- The user is mapped by **`preferred_username`**, exactly (no case folding, like reverse proxy
-  sign-in). Groups and the user name come from userinfo, falling back to the ID token.
-- An unknown user is **created** on first sign-in, with a random password nobody knows.
+- **Which account.** The first OIDC sign-in picks the Fredy account named exactly like
+  **`preferred_username`** (no case folding, like reverse proxy sign-in) and **binds it to the
+  IdP's `sub`** (table `oidc_identity`). From then on `sub` decides: a user renamed at the IdP keeps
+  their account, and whoever later gets the same name there does not get it. An account is bound
+  to one identity only, and the built-in `admin` account is never bound, so an IdP user called
+  `admin` cannot take it over. Groups and the user name come from userinfo, or from the ID token
+  when the IdP has no userinfo endpoint.
+- With no such account, one is **created** with a random password nobody knows.
 - With `FREDY_OIDC_ADMIN_GROUP` set, membership decides admin rights **on every sign-in**: added to
-  the group means admin, removed means demoted at the next sign-in. Without it, admin rights are
-  managed in Fredy as usual and new users are not admins.
+  the group means admin, removed means demoted at the next sign-in, except that the **last admin is
+  never demoted** (the admin form refuses that too). Without it, admin rights are managed in Fredy
+  as usual and new users are not admins.
+- **Passkeys:** creating a passkey asks for the account's current password, which an account
+  created by OIDC does not have. An admin can set one under Administration → Users if that user
+  wants a passkey. Accounts that already have a passkey keep using it, also with password sign-in
+  disabled.
+- Connecting an MCP client over OAuth works through SSO too: the login page passes the waiting
+  authorization (`returnTo`, only `/api/oauth/authorize?...`) through the sign-in.
 - After the callback, Fredy starts its normal session (new session id). Fredy's logout ends that
   session; it does not sign you out of the IdP.
 - Off on a demo instance.
@@ -43,7 +55,7 @@ only some of them and Fredy refuses to start.
 | `FREDY_OIDC_SCOPES` | `openid profile email groups` | `openid` is always added. |
 | `FREDY_OIDC_GROUPS_CLAIM` | `groups` | Claim holding the group list. |
 | `FREDY_OIDC_ADMIN_GROUP` | – | Members are Fredy admins, everyone else is not. |
-| `FREDY_OIDC_DISABLE_PASSWORD_LOGIN` | `false` | Refuse password sign-in and the console password reset. Passkeys, OIDC and proxy sign-in still work. Ignored while OIDC is not configured, so it can never lock everybody out by itself. |
+| `FREDY_OIDC_DISABLE_PASSWORD_LOGIN` | `false` | Refuse password sign-in and the console password reset, and hide the password fields. Passkeys, OIDC and proxy sign-in still work. Ignored while OIDC is not configured, so it can never lock everybody out by itself. |
 | `FREDY_OIDC_BUTTON_LABEL` | `Sign in with SSO` | Text of the login button. |
 
 Set Fredy's `baseUrl` to the same public origin as the redirect URI.

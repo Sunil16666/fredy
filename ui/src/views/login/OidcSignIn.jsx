@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { Banner, Button } from '@douyinfe/semi-ui-19';
 import { xhrGet } from '../../services/xhr';
+import './oidcSignIn.less';
 
 /**
  * Fork-only: OpenID Connect sign-in on the login page (see doc/oidc.md).
@@ -37,23 +38,32 @@ export function useOidcLogin() {
 }
 
 /**
+ * Class for the login form: with password sign-in switched off, its user name, password, submit and
+ * "forgot password" parts are hidden, while banners and the passkey button stay.
+ *
+ * @param {{passwordLogin?: boolean}|null} config From {@link useOidcLogin}.
+ * @returns {string}
+ */
+export function ssoOnlyClass(config) {
+  return config?.passwordLogin === false ? 'login__form--ssoOnly' : '';
+}
+
+/**
  * @param {{config: {enabled: boolean, passwordLogin: boolean, label?: string}|null}} props
  * @returns {React.ReactElement|null}
  */
 export default function OidcSignIn({ config }) {
   const location = useLocation();
   if (!config?.enabled) return null;
-  const failed = new URLSearchParams(location.search).get('sso') === 'failed';
+  const search = new URLSearchParams(location.search);
+  const failed = search.get('sso') === 'failed';
+  // An MCP client's authorization waits behind the login (`returnTo`); the server checks the target.
+  const returnTo = search.get('returnTo');
+  const start = returnTo ? `/api/login/oidc/start?returnTo=${encodeURIComponent(returnTo)}` : '/api/login/oidc/start';
   return (
     <>
       {failed && <Banner type="danger" closeIcon={null} description="Single sign-on failed. Please try again." />}
-      <Button
-        block
-        size="large"
-        type="primary"
-        theme="solid"
-        onClick={() => window.location.assign('/api/login/oidc/start')}
-      >
+      <Button block size="large" type="primary" theme="solid" onClick={() => window.location.assign(start)}>
         {config.label}
       </Button>
       {config.passwordLogin && (

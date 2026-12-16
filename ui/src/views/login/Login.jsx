@@ -25,7 +25,7 @@ import { useTranslation } from '../../services/i18n/i18n.jsx';
 import { useCapsLock } from '../../hooks/useCapsLock.js';
 import PasswordReset from './PasswordReset.jsx';
 import LoginBackdrop from './LoginBackdrop.jsx';
-import OidcSignIn, { useOidcLogin } from './OidcSignIn.jsx';
+import OidcSignIn, { ssoOnlyClass, useOidcLogin } from './OidcSignIn.jsx';
 // Vite inlines only the `version` field, not the rest of package.json.
 import { version } from '../../../../package.json';
 
@@ -206,12 +206,10 @@ export default function Login() {
 
           {demoMode && <Banner fullMode={false} type="info" closeIcon={null} description={t('login.demoBanner')} />}
 
-          {oidc?.passwordLogin === false ? (
-            <OidcSignIn config={oidc} />
-          ) : resetting ? (
+          {resetting ? (
             <PasswordReset initialUsername={username} onSuccess={finishReset} onCancel={() => setResetting(false)} />
           ) : (
-            <form className="login__form" onSubmit={(e) => e.preventDefault()}>
+            <form className={`login__form ${ssoOnlyClass(oidc)}`} onSubmit={(e) => e.preventDefault()}>
               {notice && <Banner type={notice.type} closeIcon={null} description={notice.text} />}
               {error && <Banner type="danger" closeIcon={null} description={error} />}
               <OidcSignIn config={oidc} />

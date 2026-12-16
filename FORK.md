@@ -30,6 +30,8 @@ Remotes: `origin` = this fork, `upstream` = orangecoding/fredy (push URL disable
 
 Rules for the stack: new code goes into **new files**; hooks into upstream files stay a few lines.
 Don't touch README.md (provider counts change every release); document in `doc/` instead.
+Never add a numbered migration: upstream's next one would collide with it. A fork table is created
+on first use (`CREATE TABLE IF NOT EXISTS`), as `lib/services/oidc/oidcIdentityStorage.js` does.
 
 ## Files most likely to conflict
 

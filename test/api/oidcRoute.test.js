@@ -16,7 +16,15 @@ import fastifySession from '@fastify/session';
  */
 
 const users = [];
+const links = new Map();
+vi.mock('../../lib/services/oidc/oidcIdentityStorage.js', () => ({
+  findLinkedUserId: (issuer, subject) => links.get(`${issuer}|${subject}`) ?? null,
+  isLinked: (userId) => [...links.values()].includes(userId),
+  link: (issuer, subject, userId) => links.set(`${issuer}|${subject}`, userId),
+}));
 vi.mock('../../lib/services/storage/userStorage.js', () => ({
+  ADMIN_USERNAME: 'admin',
+  getUsers: () => users,
   getUser: (id) => users.find((u) => u.id === id) ?? null,
   getUserByUsername: (name) => {
     const user = users.find((u) => u.username === name);
@@ -82,7 +90,7 @@ function fakeIdp(url, init) {
       issuer: idp.metadataIssuer ?? ISSUER,
       authorization_endpoint: `${ISSUER}/authorize`,
       token_endpoint: `${ISSUER}/token`,
-      userinfo_endpoint: `${ISSUER}/userinfo`,
+      ...(idp.noUserinfo ? {} : { userinfo_endpoint: `${ISSUER}/userinfo` }),
       jwks_uri: `${ISSUER}/jwks`,
       id_token_signing_alg_values_supported: ['RS256'],
       code_challenge_methods_supported: ['S256'],
@@ -120,6 +128,7 @@ function fakeIdp(url, init) {
 let app;
 beforeEach(async () => {
   users.length = 0;
+  links.clear();
   settings.demoMode = false;
   idp = { discoveries: 0, idTokenClaims: {}, userinfo: {} };
   resetDiscovery();
@@ -166,9 +175,9 @@ function jar() {
  * Start a sign-in and return what the browser would carry to the IdP and back.
  * @returns {Promise<{cookies: ReturnType<typeof jar>, authorize: URL}>}
  */
-async function start() {
+async function start(query = '') {
   const cookies = jar();
-  const response = await app.inject({ method: 'GET', url: '/api/login/oidc/start' });
+  const response = await app.inject({ method: 'GET', url: `/api/login/oidc/start${query}` });
   expect(response.statusCode).toBe(302);
   cookies.take(response);
   const authorize = new URL(response.headers.location);
@@ -251,12 +260,32 @@ describe('OIDC callback', () => {
   });
 
   it('demotes a user who left the admin group, on the next sign-in', async () => {
-    users.push({ id: 'u1', username: 'linus', isAdmin: true });
+    users.push({ id: 'boss', username: 'boss', isAdmin: true }, { id: 'u1', username: 'linus', isAdmin: true });
     idp.userinfo = { groups: ['family'] };
     const { cookies, authorize } = await start();
     await callback(cookies, { code: 'the-code', state: authorize.searchParams.get('state') });
-    expect(users[0].isAdmin).toBe(false);
+    expect(users[1].isAdmin).toBe(false);
     expect(await whoami(cookies)).toBe('u1');
+  });
+
+  it('returns to a waiting MCP authorization, and nowhere else', async () => {
+    const authorizeUrl = '/api/oauth/authorize?client_id=claude&state=s';
+    let { cookies, authorize } = await start(`?returnTo=${encodeURIComponent(authorizeUrl)}`);
+    let response = await callback(cookies, { code: 'the-code', state: authorize.searchParams.get('state') });
+    expect(response.headers.location).toBe(authorizeUrl);
+
+    ({ cookies, authorize } = await start(`?returnTo=${encodeURIComponent('https://evil.test/')}`));
+    response = await callback(cookies, { code: 'the-code', state: authorize.searchParams.get('state') });
+    expect(response.headers.location).toBe('/');
+  });
+
+  it('reads name and groups from the ID token when the IdP has no userinfo endpoint', async () => {
+    idp.noUserinfo = true;
+    idp.idTokenClaims = { preferred_username: 'linus', groups: ['fredy-admins'] };
+    const { cookies, authorize } = await start();
+    const response = await callback(cookies, { code: 'the-code', state: authorize.searchParams.get('state') });
+    expect(response.headers.location).toBe('/');
+    expect(users).toEqual([expect.objectContaining({ username: 'linus', isAdmin: true })]);
   });
 
   it('issues a new session id at sign-in (no session fixation)', async () => {
