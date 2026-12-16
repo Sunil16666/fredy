@@ -89,7 +89,8 @@ tools/oidc-e2e/run.sh
 
 # 5. Publish
 git push --force-with-lease origin jellystream
-#   CI (.github/workflows/jellystream.yml) runs format, lint and offline tests on the push.
+#   CI (.github/workflows/jellystream.yml) runs format, lint and offline tests on the push, then
+#   publishes the image (see "Image").
 git branch -D jellystream-pre-sync                     # once CI is green
 ```
 
@@ -97,6 +98,16 @@ If the rebase goes badly: `git rebase --abort`, or `git reset --hard jellystream
 
 ## Fork settings on GitHub
 
-- *Star History* workflow: disabled in the fork (it committed to `master`).
-- Upstream's other workflows still run in the fork on their own triggers (`Test` daily, `stales`
-  daily, Docker builds on `master` push to `ghcr.io/sunil16666/fredy`). They don't write to branches.
+- Disabled in the fork with `gh workflow disable`: *Star History* (committed to `master`),
+  *Create and publish Docker image* (`docker.yml`, would publish plain upstream as
+  `ghcr.io/sunil16666/fredy:latest`), *Pre-Release* and *Close stale issues and PRs*. A rebase
+  never re-enables them; check `gh workflow list --all` after a sync anyway.
+- Still active from upstream: *Test* and *Check the source code* (master pushes, daily), *AI
+  disclosure* (PRs). They don't write anything.
+
+## Image
+
+`.github/workflows/jellystream.yml` publishes `ghcr.io/sunil16666/fredy` after the checks pass on a
+push to `jellystream`, tagged `:jellystream` (moving) and `:sha-<short>` (immutable), never
+`:latest`. Deploy by digest. The first publish creates the package as private: make it public under
+the package's settings, or give the pulling host a token with `read:packages`.
