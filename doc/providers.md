@@ -113,9 +113,9 @@ instead of searching without its constraints. Generic `/search-list/?...` URLs a
 map-only URLs are not currently accepted.
 
 Fredy reads the Android API directly, with no browser or emulator needed during a job. Results
-are sorted newest first and read from offset zero, regardless of the pasted page number. The walk
-is capped at twenty pages, deduplicates promoted adverts, and skips multi-unit projects. Narrow a
-wide search if it hits the cap. Prices, rooms, surface, address, coordinates, publication dates and
+are sorted newest first; a run reads as many pages (twenty adverts each) as the job's page setting
+asks for, starting at the newest whatever page number was pasted, and skips multi-unit projects.
+Prices, rooms, surface, address, coordinates, publication dates and
 photo galleries come from the search. Enable Immobiliare.it in your profile’s provider detail
 preferences to fetch full descriptions for new adverts.
 Hidden prices remain unknown. Manual add-by-URL, price tracking and automatic active-listing
@@ -130,8 +130,8 @@ IP will always be accepted. See the [validation results](../reverse-engineered-i
 Fredy persists its anonymous identity and refreshed DataDome cookie in a private global setting
 that is excluded from all settings responses. No login, personal token or APK is included in Fredy.
 A verification refusal or rate limit fails clearly and pauses API requests for at least fifteen
-minutes (longer when `Retry-After` requires it), including across restarts. Cookie expiry is honored;
-an interrupted page walk reports incomplete results. The browser proxy setting does not apply to
+minutes (longer when `Retry-After` requires it), including across restarts. Cookie expiry is honored.
+The browser proxy setting does not apply to
 these direct API requests.
 
 See [the investigation and validation notes](../reverse-engineered-immobiliare.md). Idealista Italy
@@ -146,8 +146,8 @@ site’s category/location archives are also supported; the homepage is not a se
 
 Fredy reads public HTML directly, without a browser, login, cookies or emulator. It retains the
 site’s filters (including multiple categories/locations, price, surface, bedrooms and reference),
-checks that results are newest first, and starts at page one on each run. It reads at most thirty
-pages and warns if a search is truncated or interrupted. Narrow broad archives to keep runs short.
+checks that results are newest first, and starts at page one on each run. How many result pages a
+run reads follows the job's page setting.
 Requests across jobs are serialized at least 500 ms apart and time out after thirty seconds. A
 403/429 pauses requests in the running process for fifteen minutes or a longer `Retry-After`;
 this transient cooldown resets on restart. No authentication session needs persistence.

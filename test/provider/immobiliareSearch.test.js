@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config, createConfig } from '../../lib/provider/immobiliare.js';
 import { resolveSearch, readPage, readDetail } from '../../lib/services/immobiliare/mobile-api.js';
-import logger from '../../lib/services/logger.js';
 
 vi.mock('../../lib/services/immobiliare/mobile-api.js', () => ({
   resolveSearch: vi.fn(),
@@ -104,9 +103,9 @@ describe('Immobiliare.it API search', () => {
     await config.getListings(url);
     expect(resolveSearch).toHaveBeenCalledWith(url);
   });
-  it('hands filters to the portal resolver and starts from zero, without a browser', async () => {
+  it('hands filters to the portal resolver without the page number, without a browser', async () => {
     readPage.mockResolvedValue(page([advert(1)]));
-    await config.getListings(`${SEARCH}?pag=9&prezzoMassimo=600&arredato=on&futureFilter=yes`);
+    await config.getListings(`${SEARCH}?prezzoMassimo=600&arredato=on&futureFilter=yes`);
     const resolvedUrl = new URL(resolveSearch.mock.calls[0][0]);
     expect(resolvedUrl.searchParams.has('pag')).toBe(false);
     expect(resolvedUrl.searchParams.get('futureFilter')).toBe('yes');
@@ -115,23 +114,30 @@ describe('Immobiliare.it API search', () => {
     expect(config.needsBrowser).toBe(false);
   });
 
-  it('walks native offsets and deduplicates promoted adverts by portal id', async () => {
-    readPage
-      .mockReset()
-      .mockResolvedValueOnce(page([advert(1), advert(2)], 4))
-      .mockResolvedValueOnce(page([advert(2), advert(3)], 4));
-    expect((await config.getListings(SEARCH)).map((x) => x.id)).toEqual([1, 2, 3]);
-    expect(readPage).toHaveBeenNthCalledWith(2, params, 2);
+  it('addresses page N as the website does and drops a page copied into the search', () => {
+    expect(config.pageUrl(`${SEARCH}?pag=9&prezzoMassimo=600`, 1)).toBe(`${SEARCH}?prezzoMassimo=600`);
+    expect(config.pageUrl(SEARCH, 1)).toBe(SEARCH);
+    expect(config.pageUrl(SEARCH, 3)).toBe(`${SEARCH}?pag=3`);
+    expect(typeof createConfig({ url: SEARCH }).pageUrl).toBe('function');
   });
 
-  it('advances past a project-only page', async () => {
+  it('reads the page the pipeline asks for at its native offset, once', async () => {
+    readPage.mockResolvedValue(page([advert(21)], 60));
+    expect((await config.getListings(config.pageUrl(SEARCH, 2))).map((x) => x.id)).toEqual([21]);
+    expect(readPage).toHaveBeenCalledTimes(1);
+    expect(readPage).toHaveBeenCalledWith(params, 20);
+  });
+
+  it('answers a page past the end as empty', async () => {
+    readPage.mockResolvedValue(page([advert(1)], 20));
+    expect(await config.getListings(config.pageUrl(SEARCH, 2))).toEqual([]);
+  });
+
+  it('drops a project-only page to nothing rather than failing', async () => {
     const project = advert(1);
     project.rty = 'project';
-    readPage
-      .mockReset()
-      .mockResolvedValueOnce(page([project], 2))
-      .mockResolvedValueOnce(page([advert(2)], 2));
-    expect((await config.getListings(SEARCH)).map((x) => x.id)).toEqual([2]);
+    readPage.mockResolvedValue(page([project], 2));
+    expect(await config.getListings(SEARCH)).toEqual([]);
   });
 
   it('skips disabled adverts and multi-unit offers', async () => {
@@ -159,36 +165,9 @@ describe('Immobiliare.it API search', () => {
     },
   );
 
-  it('reports a blocked first page as a failure', async () => {
+  it('reports a blocked page as a failure', async () => {
     readPage.mockRejectedValueOnce(new Error('verification required'));
     await expect(config.getListings(SEARCH)).rejects.toThrow('verification required');
-  });
-
-  it('keeps earlier results with a warning if a later page fails', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    readPage
-      .mockReset()
-      .mockResolvedValueOnce(page([advert(1)], 20))
-      .mockRejectedValueOnce(new Error('verification required'));
-    expect(await config.getListings(SEARCH)).toHaveLength(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('incomplete'));
-  });
-
-  it('stops repeated pages and reports truncation', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    readPage.mockResolvedValue(page([advert(1)], 100));
-    expect(await config.getListings(SEARCH)).toHaveLength(1);
-    expect(readPage).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('repeated'));
-  });
-
-  it('bounds a wide search', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    let id = 0;
-    readPage.mockImplementation(async () => page([advert(++id)], 100));
-    expect(await config.getListings(SEARCH)).toHaveLength(20);
-    expect(readPage).toHaveBeenCalledTimes(20);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('20 pages'));
   });
 
   it.each([

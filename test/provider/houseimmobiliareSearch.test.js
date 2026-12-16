@@ -44,12 +44,14 @@ afterEach(() => {
 });
 
 describe('House Immobiliare public searches', () => {
-  it('walks both pages, starts at the head and preserves array filters on every request', async () => {
+  it('reads one page per call, addresses page N under /page/N/ and keeps array filters', async () => {
     const query =
       '&category%5B%5D=appartamenti&category%5B%5D=mansarde&location%5B%5D=comune-di-citta-di-castello&specification_bedroom=2';
-    const rows = await settle(provider.config.getListings(ROOT.replace('/?', '/page/9/?') + query));
-    expect(rows).toHaveLength(6);
-    expect(new Set(rows.map((row) => row.portalId)).size).toBe(6);
+    const pasted = ROOT.replace('/?', '/page/9/?') + query;
+    const rows = await settle(provider.config.getListings(provider.config.pageUrl(pasted, 1)));
+    const later = await settle(provider.config.getListings(provider.config.pageUrl(pasted, 2)));
+    expect(rows).toHaveLength(3);
+    expect(new Set([...rows, ...later].map((row) => row.portalId)).size).toBe(6);
     expect(fetchMock.mock.calls.map(([url]) => url.pathname)).toEqual(['/', '/page/2/']);
     for (const [url, init] of fetchMock.mock.calls) {
       expect(url.searchParams.getAll('category[]')).toEqual(['appartamenti', 'mansarde']);
@@ -133,27 +135,16 @@ describe('House Immobiliare public searches', () => {
     expect(raw.address).toContain('Città di Castello');
     expect(raw.latitude).toBeUndefined();
   });
-  it('keeps earlier pages on failure and stops repeated pages', async () => {
-    fetchMock.mockResolvedValueOnce(new Response(first)).mockRejectedValueOnce(new Error('network failure'));
-    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(3);
-    fetchMock.mockImplementation(async () => new Response(first));
-    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(3);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+  it('answers a page past the last one as empty, whether listed or answered 404', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(options(first, { max_pages_num: 2 })));
+    expect(await settle(provider.config.getListings(provider.config.pageUrl(ROOT, 3)))).toEqual([]);
+    fetchMock.mockResolvedValueOnce(new Response('not found', { status: 404 }));
+    expect(await settle(provider.config.getListings(provider.config.pageUrl(ROOT, 4)))).toEqual([]);
+    fetchMock.mockResolvedValueOnce(new Response('not found', { status: 404 }));
+    await expect(settle(provider.config.getListings(ROOT))).rejects.toThrow('HTTP 404');
   });
-  it('bounds broad searches at thirty pages', async () => {
-    fetchMock.mockImplementation(async (url) => {
-      const page = Number(url.pathname.match(/page\/(\d+)/)?.[1] ?? 1);
-      return new Response(
-        options(
-          edit(first, ($) =>
-            $('article[data-id]').each((index, e) => $(e).attr('data-id', String(page * 1000 + index))),
-          ),
-          { max_pages_num: 100 },
-        ),
-      );
-    });
-    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(90);
-    expect(fetchMock).toHaveBeenCalledTimes(30);
+  it('keeps pageUrl on the run-scoped config', () => {
+    expect(typeof provider.createConfig({ url: ROOT, enabled: true }, []).pageUrl).toBe('function');
   });
   it.each([
     'https://evil.test/?property-search=yes',
@@ -185,7 +176,7 @@ describe('House Immobiliare public searches', () => {
   it('releases the queue after a network failure and refuses redirects', async () => {
     fetchMock.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'));
     await expect(settle(provider.config.getListings(ROOT))).rejects.toThrow('timeout');
-    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(6);
+    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(3);
   });
   it.each([403, 429])('pauses queued requests after HTTP %s and honors Retry-After', async (status) => {
     fetchMock.mockResolvedValueOnce(new Response('private challenge', { status, headers: { 'Retry-After': '3600' } }));
@@ -193,7 +184,7 @@ describe('House Immobiliare public searches', () => {
     await expect(settle(provider.config.getListings(ROOT))).rejects.toThrow('cooling down');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(3600001);
-    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(6);
+    expect(await settle(provider.config.getListings(ROOT))).toHaveLength(3);
   });
 });
 

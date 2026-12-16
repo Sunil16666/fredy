@@ -68,16 +68,18 @@ async function worker() {
     initial = (await getSettings()).immobiliare_session;
     report.freshSession = initial == null;
     const start = Date.now();
-    const rome = (await config.getListings('https://www.immobiliare.it/affitto-case/roma/?prezzoMassimo=600')).map(
-      config.normalize,
-    );
+    const romeSearch = 'https://www.immobiliare.it/affitto-case/roma/?prezzoMassimo=600';
+    const rome = [
+      ...(await config.getListings(config.pageUrl(romeSearch, 1))),
+      ...(await config.getListings(config.pageUrl(romeSearch, 2))),
+    ].map(config.normalize);
     assert(rome.length > 0, 'Rome returned no adverts');
     assert(
       rome.every((row) => row.price == null || row.price <= 600),
       'Rome price constraint was lost',
     );
     assert.equal(new Set(rome.map((row) => row.link)).size, rome.length, 'Duplicate Rome links');
-    report.searches.push({ name: 'Rome rent, full pagination', count: rome.length, durationMs: Date.now() - start });
+    report.searches.push({ name: 'Rome rent, pages 1-2', count: rome.length, durationMs: Date.now() - start });
     const advert = rome[0];
     const identity = [advert.id, advert.link, advert.price];
     await config.fetchDetails(advert);
