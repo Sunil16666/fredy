@@ -26,7 +26,7 @@ Remotes: `origin` = this fork, `upstream` = orangecoding/fredy (push URL disable
 | `fix(security): stop logging plaintext passwords …` | Upstream logs the submitted password on every failed login. |
 | `test(fixtures): let Immobiliare providers own their fixtures` | Fixture recording/routing in `tools/testFixtures/providers/`, keeps shared test files nearly untouched. |
 | `ci: …` / `docs: FORK.md` | This file and `.github/workflows/jellystream.yml`. |
-| OIDC (`lib/services/oidc/…`) | Native OpenID Connect login; see `doc/oidc.md`. |
+| `feat(auth): …OpenID Connect…` + UI + e2e | Native OIDC sign-in (upstream declined it, #368/#511): `lib/services/oidc/`, `lib/api/routes/oidcRoute.js`, `ui/src/views/login/OidcSignIn.jsx`, `tools/oidc-e2e/`. See `doc/oidc.md`. |
 
 Rules for the stack: new code goes into **new files**; hooks into upstream files stay a few lines.
 Don't touch README.md (provider counts change every release); document in `doc/` instead.
@@ -46,7 +46,11 @@ These are upstream files we edit. Expect conflicts here first:
 - `test/services/tracking/priceRange.test.js`, `test/provider/testProvider.json`: one entry each. Union.
 - `tools/testFixtures/providers/index.js`: two imports. Union.
 - `doc/providers.md`: provider count and the Italy line. Take upstream, re-add our two providers.
-- `lib/api/routes/loginRoute.js`: the password-logging fix and the OIDC hooks.
+- `lib/api/routes/loginRoute.js`: the password-logging fix (one log line).
+- `lib/api/api.js`: three OIDC lines (import, `passwordLoginGuard` hook, route registration).
+- `ui/src/views/login/Login.jsx`: OIDC import, `useOidcLogin()` call, two `<OidcSignIn>` insertions.
+- `package.json`, `yarn.lock`: the `openid-client` dependency. On a lockfile conflict take
+  upstream's `yarn.lock` and run `yarn install`.
 
 When upstream changes a provider contract (as with per-job paging in 7ff44152, or fixture modules in
 #553), adapt our code to it instead of keeping the old shape: read `AGENTS.md` for the current rules.
@@ -77,6 +81,9 @@ yarn test:offline
 node tools/validateImmobiliare.js --output /tmp/immo.json --rounds 1
 #   plus one real search + page 2 + one detail for idealista, casa, subito, tecnocasa,
 #   tecnorete, houseimmobiliare (ask Claude to run its live check; no parallel runs)
+
+# 4b. OIDC end to end against a throwaway Authelia (Docker, ports 9091/9998 free)
+tools/oidc-e2e/run.sh
 
 # 5. Publish
 git push --force-with-lease origin jellystream
