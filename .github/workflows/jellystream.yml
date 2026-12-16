@@ -1,5 +1,11 @@
 # Fork-only CI (see FORK.md). Upstream's own workflows only watch master/develop, so without this a
-# bad rebase of the patch stack would go unnoticed until deploy. Checks only, never pushes or syncs.
+# bad rebase of the patch stack would go unnoticed until deploy. Never syncs or pushes branches.
+#
+# After the checks pass on a push to jellystream, the image job publishes exactly that commit to
+# ghcr.io/sunil16666/fredy as :jellystream and :sha-<short>. Never :latest: raw and sha tags do not
+# produce one (metadata-action's latest=auto), and upstream's docker.yml is disabled in the fork.
+# The image job lives here rather than in a workflow_run workflow, which would check out and build
+# the default branch (plain upstream) instead of the commit that passed.
 name: jellystream CI
 on:
   push:
@@ -30,3 +36,16 @@ jobs:
       - run: yarn format:check
       - run: yarn lint
       - run: yarn test:offline
+
+  image:
+    needs: check
+    if: github.ref == 'refs/heads/jellystream' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      image_name: sunil16666/fredy
+      tags: |
+        type=raw,value=jellystream
+        type=sha
