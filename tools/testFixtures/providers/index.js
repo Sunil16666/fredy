@@ -24,6 +24,8 @@
  */
 
 import * as funda from './funda.js';
+import * as houseimmobiliare from './houseimmobiliare.js';
+import * as immobiliare from './immobiliare.js';
 import * as kamernet from './kamernet.js';
 import * as pararius from './pararius.js';
 
@@ -31,7 +33,7 @@ import * as pararius from './pararius.js';
 export const EMPTY_PAGE = Symbol('empty page');
 
 /** @type {Readonly<Record<string, {record: Function, route: (url: URL, emptyPage: symbol) => (string|symbol|undefined)}>>} */
-export const FIXTURE_MODULES = Object.freeze({ funda, kamernet, pararius });
+export const FIXTURE_MODULES = Object.freeze({ funda, houseimmobiliare, immobiliare, kamernet, pararius });
 
 /**
  * Which recording answers a url, for a provider with a fixture module.
